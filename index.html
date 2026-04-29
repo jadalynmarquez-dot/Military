@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MISSION: FIT — Weekly Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #1e1d19;
+    --surface:   #27261f;
+    --card:      #2e2c24;
+    --border:    #46503a;
+    --border2:   #363529;
+    --olive:     #5c6b48;
+    --sand:      #c9b896;
+    --sand2:     #a69070;
+    --khaki:     #857a5e;
+    --green:     #4a8c3f;
+    --green2:    #62b854;
+    --red:       #8b2a2a;
+    --red2:      #b03535;
+    --ink:       #111210;
+    --today:     rgba(74,140,63,0.12);
+    --glow:      rgba(98,184,84,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--sand);
+    font-family: 'Barlow Condensed', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    opacity: 0.6;
+  }
+
+  /* Grid lines */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(70,80,58,0.08) 0, rgba(70,80,58,0.08) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, rgba(70,80,58,0.06) 0, rgba(70,80,58,0.06) 1px, transparent 1px, transparent 32px);
+  }
+
+  #app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding-bottom: 60px; }
+
+  /* ─── HEADER ─── */
+  .header {
+    background: var(--ink);
+    border-bottom: 3px solid var(--olive);
+    padding: 16px 20px 12px;
+    position: sticky; top: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+  }
+
+  .logo-wrap {}
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.1rem;
+    letter-spacing: 0.1em;
+    color: var(--sand);
+    line-height: 1;
+  }
+  .logo em { color: var(--green2); font-style: normal; }
+  .logo-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.18em;
+    color: var(--khaki);
+    margin-top: 1px;
+  }
+
+  .header-right { text-align: right; }
+  .week-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--khaki);
+    letter-spacing: 0.14em;
+    margin-bottom: 4px;
+  }
+  .streak-pill {
+    display: inline-block;
+    background: var(--green);
+    color: #fff;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+    padding: 3px 12px;
+    border-radius: 2px;
+    transition: background 0.3s;
+  }
+  .streak-pill.max { background: #c47d00; }
+
+  /* ─── MISSION BAR ─── */
+  .mission-bar-section {
+    background: var(--ink);
+    border-bottom: 2px solid var(--border2);
+    padding: 10px 20px 14px;
+  }
+  .bar-meta {
+    display: flex; justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--khaki);
+    letter-spacing: 0.16em;
+    margin-bottom: 6px;
+  }
+  .bar-bg {
+    background: var(--border2);
+    height: 7px; border-radius: 2px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--green), var(--green2));
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    width: 0%;
+  }
+
+  /* ─── DAYS ─── */
+  .days { padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; }
+
+  .card {
+    background: var(--card);
+    border: 1.5px solid var(--border2);
+    border-radius: 6px;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    animation: fadeUp 0.4s ease both;
+  }
+  .card:nth-child(1) { animation-delay: 0.05s }
+  .card:nth-child(2) { animation-delay: 0.1s }
+  .card:nth-child(3) { animation-delay: 0.15s }
+  .card:nth-child(4) { animation-delay: 0.2s }
+  .card:nth-child(5) { animation-delay: 0.25s }
+  .card:nth-child(6) { animation-delay: 0.3s }
+  .card:nth-child(7) { animation-delay: 0.35s }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card.is-today { border-color: var(--olive); background: linear-gradient(180deg, rgba(74,140,63,0.06) 0%, var(--card) 60%); }
+  .card.is-done  { border-color: var(--green2); box-shadow: 0 0 20px var(--glow); }
+  .card.is-rest  { opacity: 0.55; }
+
+  /* Card header */
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px;
+    background: rgba(0,0,0,0.18);
+    border-bottom: 1px solid var(--border2);
+    cursor: pointer;
+    user-select: none;
+    gap: 10px;
+    transition: background 0.2s;
+  }
+  .card-head:hover { background: rgba(0,0,0,0.28); }
+  .card.is-rest .card-head { cursor: default; }
+
+  .day-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 0.08em;
+    color: var(--sand);
+    line-height: 1;
+  }
+  .day-tag {
+    display: inline-block;
+    margin-top: 3px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.16em;
+    padding: 2px 7px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    color: var(--khaki);
+  }
+  .day-tag.today-tag { border-color: var(--green2); color: var(--green2); background: rgba(98,184,84,0.08); }
+  .day-tag.rest-tag  { border-color: var(--border2); color: var(--khaki); opacity: 0.6; }
+
+  .card-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  .chevron {
+    width: 20px; height: 20px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--sand2);
+    font-size: 0.7rem;
+    transition: transform 0.25s, background 0.2s;
+    flex-shrink: 0;
+  }
+  .card.open .chevron { transform: rotate(180deg); background: rgba(70,80,58,0.3); }
+
+  .done-btn {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+    padding: 5px 14px;
+    border-radius: 3px;
+    border: 2px solid var(--border);
+    background: transparent;
+    color: var(--sand);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .done-btn:hover       { background: var(--green); border-color: var(--green2); color: #fff; }
+  .done-btn.is-done     { background: var(--green); border-color: var(--green2); color: #fff; }
+  .done-btn.is-done:hover { background: var(--red); border-color: var(--red2); }
+
+  /* Stamp */
+  .stamp {
+    position: absolute; top: 12px; right: 14px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.12em;
+    color: var(--green2);
+    border: 2px solid var(--green2);
+    padding: 2px 9px;
+    border-radius: 3px;
+    transform: rotate(-5deg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .card.is-done .stamp { opacity: 0.75; animation: stampIn 0.3s ease; }
+  @keyframes stampIn { from { transform: rotate(-5deg) scale(1.5); opacity: 0; } to { transform: rotate(-5deg) scale(1); opacity: 0.75; } }
+
+  /* Exercise list */
+  .ex-list {
+    max-height: 0; overflow: hidden;
+    transition: max-height 0.4s cubic-bezier(.4,0,.2,1), padding 0.3s;
+    padding: 0 14px;
+  }
+  .card.open .ex-list { max-height: 600px; padding: 10px 14px 14px; }
+
+  .ex-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(70,80,58,0.18);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .ex-row:last-child { border-bottom: none; }
+  .ex-row:hover { opacity: 0.85; }
+
+  .ex-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem; color: var(--olive);
+    min-width: 20px;
+  }
+  .ex-box {
+    width: 18px; height: 18px;
+    border: 1.5px solid var(--olive);
+    border-radius: 2px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, border-color 0.15s;
+    background: transparent;
+  }
+  .ex-box.checked { background: var(--green); border-color: var(--green2); }
+  .ex-box svg { display: none; }
+  .ex-box.checked svg { display: block; }
+
+  .ex-label {
+    flex: 1;
+    font-size: 1.05rem; font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--sand);
+    transition: color 0.2s;
+  }
+  .ex-row.checked .ex-label { color: var(--olive); text-decoration: line-through; }
+
+  /* Rest message */
+  .rest-msg {
+    padding: 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--khaki);
+    letter-spacing: 0.1em;
+    text-align: center;
+    opacity: 0.7;
+  }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    text-align: center;
+    padding: 24px 20px 10px;
+  }
+  .reset-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--khaki);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    padding: 7px 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 12px;
+  }
+  .reset-btn:hover { border-color: var(--red2); color: var(--red2); }
+  .footer-note {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    color: var(--border);
+    letter-spacing: 0.14em;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo-wrap">
+      <div class="logo">MISSION: <em>FIT</em></div>
+      <div class="logo-sub">142–176 LBS &nbsp;·&nbsp; 3× / WEEK CALISTHENICS</div>
+    </div>
+    <div class="header-right">
+      <div class="week-label" id="weekLabel">—</div>
+      <div class="streak-pill" id="streakPill">0 DONE</div>
+    </div>
+  </header>
+
+  <!-- MISSION BAR -->
+  <div class="mission-bar-section">
+    <div class="bar-meta">
+      <span>WEEKLY MISSION PROGRESS</span>
+      <span id="barLabel">0 / 3 COMPLETE</span>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+  </div>
+
+  <!-- DAYS -->
+  <div class="days" id="daysContainer"></div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <button class="reset-btn" id="resetBtn">&#8635; &nbsp;RESET THIS WEEK</button>
+    <div class="footer-note">AUTO-SAVES TO YOUR BROWSER &nbsp;·&nbsp; RESETS EACH MONDAY</div>
+  </div>
+
+</div>
+
+<script>
+const WORKOUTS = [
+  {
+    day: "MONDAY", type: "workout", focus: "UPPER BODY + CORE",
+    exercises: ["20 Tuck Jumps","15 Double Crunches","10 Push Ups","12 Bench Tricep Dips","1 Min Crab Walks","10 Squats","15 Lunges","30 Sec Side Plank"]
+  },
+  { day: "TUESDAY",   type: "rest", focus: "ACTIVE RECOVERY",      exercises: [] },
+  {
+    day: "WEDNESDAY", type: "workout", focus: "GLUTES + CARDIO CORE",
+    exercises: ["20 Hip Circles","15 Donkey Kicks","20 Sit Ups","30 Seal Jacks","25 Bicycles","15 Front Kicks","1 Min Crab Walk","30 Sec Plank"]
+  },
+  { day: "THURSDAY",  type: "rest", focus: "ACTIVE RECOVERY",      exercises: [] },
+  {
+    day: "FRIDAY",    type: "workout", focus: "FULL BODY POWER",
+    exercises: ["30 Sec Jump Rope / High Knees","10 Dynamic Clap Push Ups","10 Bench Tricep Dips","1 Min Crab Walks","30 Lunges","15 Double Crunches","20 Front Kicks","15 Sec Side Plank (each side)"]
+  },
+  { day: "SATURDAY",  type: "rest", focus: "REST & RECOVERY",      exercises: [] },
+  { day: "SUNDAY",    type: "rest", focus: "MENTAL RESET",         exercises: [] }
+];
+
+/* ── State helpers ── */
+function getMonday(d) {
+  const day = d.getDay(), diff = day === 0 ? -6 : 1 - day;
+  const m = new Date(d); m.setDate(d.getDate() + diff); m.setHours(0,0,0,0); return m;
+}
+function weekKey() { return "mfit_" + getMonday(new Date()).toISOString().slice(0,10); }
+function todayIdx() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
+
+function defaultState() {
+  return WORKOUTS.map(w => ({
+    done: false,
+    open: false,
+    ex: w.exercises.map(() => false)
+  }));
+}
+function loadState() {
+  try { const s = JSON.parse(localStorage.getItem(weekKey())); if (s) return s; } catch {}
+  return defaultState();
+}
+function save() { localStorage.setItem(weekKey(), JSON.stringify(state)); }
+
+let state = loadState();
+// Open today by default if it's a workout day
+const ti = todayIdx();
+if (WORKOUTS[ti] && WORKOUTS[ti].type === 'workout') state[ti].open = true;
+
+/* ── Week label ── */
+function setWeekLabel() {
+  const mon = getMonday(new Date()), sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const f = d => d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+  document.getElementById('weekLabel').textContent = `WEEK OF ${f(mon)} – ${f(sun)}`;
+}
+
+/* ── Progress bar + streak ── */
+function updateProgress() {
+  const done = state.filter((s,i) => WORKOUTS[i].type === 'workout' && s.done).length;
+  const pct = Math.min(Math.round((done/3)*100), 100);
+  document.getElementById('barFill').style.width = pct + '%';
+  document.getElementById('barLabel').textContent = `${done} / 3 COMPLETE`;
+  const fires = ['','🔥','🔥🔥','🔥🔥🔥'];
+  const pill = document.getElementById('streakPill');
+  pill.textContent = `${fires[done]||'🔥🔥🔥'} ${done} DONE`;
+  pill.classList.toggle('max', done === 3);
+}
+
+/* ── Render all cards ── */
+function renderAll() {
+  const container = document.getElementById('daysContainer');
+  container.innerHTML = '';
+  WORKOUTS.forEach((w, i) => renderCard(w, i, container));
+  updateProgress();
+}
+
+function renderCard(w, i, container) {
+  const s = state[i];
+  const isToday = i === ti;
+  const isWork = w.type === 'workout';
+
+  const card = document.createElement('div');
+  card.className = [
+    'card',
+    isWork && s.done  ? 'is-done'  : '',
+    isToday           ? 'is-today' : '',
+    !isWork           ? 'is-rest'  : '',
+    isWork && s.open  ? 'open'     : ''
+  ].filter(Boolean).join(' ');
+  card.style.position = 'relative';
+
+  // Badge text
+  const tagClass = isToday ? 'day-tag today-tag' : w.type === 'rest' ? 'day-tag rest-tag' : 'day-tag';
+  const tagText  = (isToday ? '▶ TODAY — ' : '') + w.focus;
+
+  // Button html
+  const btnHtml = isWork ? `
+    <button class="done-btn ${s.done ? 'is-done' : ''}" data-i="${i}">
+      ${s.done ? '✓ DONE' : '+ MARK DONE'}
+    </button>` : '';
+
+  const chevronHtml = isWork ? `<div class="chevron">▾</div>` : '';
+
+  // Exercises html
+  let exHtml = '';
+  if (isWork) {
+    exHtml = `<div class="ex-list">` +
+      w.exercises.map((ex, j) => `
+        <div class="ex-row ${s.ex[j] ? 'checked' : ''}" data-i="${i}" data-j="${j}">
+          <span class="ex-num">${String(j+1).padStart(2,'0')}</span>
+          <div class="ex-box ${s.ex[j] ? 'checked' : ''}">
+            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+              <path d="M1 4L3.5 7L9 1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="ex-label">${ex}</span>
+        </div>`).join('') +
+      `</div>`;
+  }
+
+  const restHtml = !isWork ? `<div class="rest-msg">// RECOVERY DAY — STRETCH · HYDRATE · SLEEP WELL</div>` : '';
+
+  card.innerHTML = `
+    <div class="stamp">COMPLETED ✓</div>
+    <div class="card-head" data-toggle="${i}">
+      <div>
+        <div class="day-name">${w.day}</div>
+        <span class="${tagClass}">${tagText}</span>
+      </div>
+      <div class="card-right">
+        ${btnHtml}
+        ${chevronHtml}
+      </div>
+    </div>
+    ${exHtml}
+    ${restHtml}
+  `;
+
+  container.appendChild(card);
+}
+
+/* ── Events ── */
+document.getElementById('daysContainer').addEventListener('click', e => {
+  // Toggle card open
+  const head = e.target.closest('[data-toggle]');
+  if (head && !e.target.closest('.done-btn')) {
+    const i = parseInt(head.dataset.toggle);
+    if (WORKOUTS[i].type !== 'workout') return;
+    state[i].open = !state[i].open;
+    save(); renderAll(); return;
+  }
+
+  // Mark done / undo
+  const btn = e.target.closest('.done-btn');
+  if (btn) {
+    e.stopPropagation();
+    const i = parseInt(btn.dataset.i);
+    state[i].done = !state[i].done;
+    save(); renderAll(); return;
+  }
+
+  // Check exercise
+  const row = e.target.closest('.ex-row');
+  if (row) {
+    const i = parseInt(row.dataset.i), j = parseInt(row.dataset.j);
+    state[i].ex[j] = !state[i].ex[j];
+    save();
+    // update just this row without full re-render
+    row.classList.toggle('checked', state[i].ex[j]);
+    row.querySelector('.ex-box').classList.toggle('checked', state[i].ex[j]);
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (confirm('Reset this week\'s progress? This cannot be undone.')) {
+    localStorage.removeItem(weekKey());
+    state = defaultState();
+    if (WORKOUTS[ti] && WORKOUTS[ti].type === 'workout') state[ti].open = true;
+    save(); renderAll();
+  }
+});
+
+/* ── Init ── */
+setWeekLabel();
+renderAll();
+</script>
+</body>
+</html>
